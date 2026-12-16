@@ -62,7 +62,7 @@ def test(adata, group_by, test_group, reference=None, metric="sqeuclidean", rank
     Notes:
     ------
     scXMatch describes how likely it is to observe cross matches of the `test_group` and the `reference`
-    group in a Maximum-Cardinality-Maximum-Weight-Matching computed based on distances. 
+    group in a maximum-cardinality matching of minimum total distance. 
     """
     if not isinstance(adata, ad.AnnData):
         raise TypeError("the input must be an AnnData object.")

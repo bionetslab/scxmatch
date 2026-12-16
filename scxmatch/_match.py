@@ -1,5 +1,4 @@
 import numpy as np
-from graph_tool.topology import max_cardinality_matching
 import graph_tool.all as gt
 from scipy.spatial.distance import cdist as cpu_cdist
 from scipy.sparse import csr_matrix, tril, triu, issparse
@@ -50,30 +49,20 @@ def _calculate_distances(samples, metric):
         distances = np.pad(distances, [(0, 1), (0, 1)], mode='constant', constant_values=0)
         num_samples += 1
 
-    max_distance = np.max(distances)
-    distances = max_distance + 1 - distances
+    # Shift by 1 so that zero distances (duplicate samples, padding column) are
+    # kept as edges instead of being dropped as implicit zeros of the sparse
+    # matrix. All maximum-cardinality matchings have the same number of edges,
+    # so a constant shift does not change which of them has minimum weight.
+    distances = distances + 1
+    np.fill_diagonal(distances, 0)  # no self-loops
     return distances
 
 
 def _extract_matching(matching_map):
-    matching_list = []
-    matched = set()  # To keep track of processed vertices
-
-    for v in matching_map.get_array().nonzero()[0]:  # Only consider vertices with matches
-        partner = matching_map[v]
-        if partner != -1 and partner not in matched:
-            try:
-                v = v.item()
-            except:
-                pass
-            try: 
-                partner = partner.item()
-            except:
-                pass
-            matching_list.append((v, partner))
-            matched.add(v)
-            matched.add(partner)
-    return matching_list
+    # Unmatched vertices are marked with the largest int64 value.
+    partners = matching_map.get_array()
+    num_vertices = len(partners)
+    return [(v, int(p)) for v, p in enumerate(partners) if v < p < num_vertices]
 
 
 
@@ -89,14 +78,12 @@ def _construct_graph_from_distances(distances):
 
 def _construct_graph_via_kNN(adata):
     distances = adata.obsp["distances"]
-    max_dist = distances.max() 
-    # only transform non-zero entries
-    distances.data = max_dist + 1 - distances.data # transform so that weight minimization ~ weight maximization
+    distances.data = distances.data + 1 # keep zero distances as edges, see _calculate_distances
     # the following seems a little cumbersome, however, if you pass a 
     # csr matrix to the graph-tool Graph constructor with directed=False, 
     # it will automatically ignore the lower diagonal. The distances matrix 
     # is technically directed, because a can be b's closest neighbor while b is not a's.
-    # For the max cardinality min weight matching, we are generous and make all
+    # For the maximum cardinality minimum weight matching, we are generous and make all
     # directed edges undirected edges. 
 
     lower_tri = tril(distances)
@@ -110,7 +97,10 @@ def _construct_graph_via_kNN(adata):
 
 
 def _match(G, num_samples):
-    matching = max_cardinality_matching(G, weight=G.edge_properties["weight"], minimize=False) # "minimize=True" only works with a heuristic, therefore we use (max_distance + 1 - distance_ij) and maximize 
+    # minimize=True: minimum total distance among all maximum-cardinality matchings
+    # (exact blossom algorithm, graph-tool >= 4). Maximizing transformed weights
+    # instead does not guarantee maximum cardinality on sparse (kNN) graphs.
+    matching = gt.maximum_weight_matching(G, G.edge_properties["weight"], minimize=True)
     matching_list = _extract_matching(matching)
     matching_list = [p for p in matching_list if ((p[0] < num_samples) and (p[1] < num_samples))]
     return matching_list
