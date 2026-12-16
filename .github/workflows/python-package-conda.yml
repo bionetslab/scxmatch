@@ -21,20 +21,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up Micromamba
-        uses: mamba-org/setup-micromamba@v2
+        uses: mamba-org/setup-micromamba@v3
         with:
           environment-name: test-env
+          # create-args is split on spaces and passed without a shell: no quotes
           create-args: >-
             python=${{ matrix.python-version }}
-            graph-tool
-          channels: conda-forge
-          cache-environment: true
+            graph-tool>=4.0
+          condarc: |
+            channels:
+              - conda-forge
+            channel_priority: strict
+          # no environment cache: conda-forge picks CPU-specific builds (x86_64
+          # microarch level) on the solving runner, which can crash with SIGILL
+          # when the cache is restored on a runner with an older CPU
+          cache-environment: false
 
       - name: Install package with test dependencies
         shell: bash -el {0}

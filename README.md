@@ -24,11 +24,11 @@ conda install scxmatch -c conda-forge -c bioconda
 
 ## Requirements
 
-- Python ≥ 3.9
+- Python ≥ 3.11
 - `anndata`
 - `scanpy`
 - `scipy`
-- `graph-tool` $\geq$ 2.92
+- `graph-tool` $\geq$ 4.0
 
 ---
 
