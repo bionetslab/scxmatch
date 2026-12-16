@@ -38,7 +38,10 @@ jobs:
             channels:
               - conda-forge
             channel_priority: strict
-          cache-environment: true
+          # no environment cache: conda-forge picks CPU-specific builds (x86_64
+          # microarch level) on the solving runner, which can crash with SIGILL
+          # when the cache is restored on a runner with an older CPU
+          cache-environment: false
 
       - name: Install package with test dependencies
         shell: bash -el {0}
