@@ -32,7 +32,7 @@ jobs:
           environment-name: test-env
           create-args: >-
             python=${{ matrix.python-version }}
-            "graph-tool>=4.0"
+            graph-tool>=4.0
           channels: conda-forge
           cache-environment: true
 
