@@ -7,6 +7,7 @@ kNN graphs some samples were left unmatched although a larger matching existed.
 import numpy as np
 import anndata as ad
 import pytest
+import graph_tool.all as gt
 from scipy.sparse import csr_matrix
 
 from scxmatch._match import (
@@ -25,6 +26,14 @@ def _knn_matching(distances):
     return _match(_construct_graph_via_kNN(adata), n)
 
 
+def _max_cardinality(distances):
+    """Size of a maximum-cardinality matching, ignoring weights (graph-tool)."""
+    n = distances.shape[0]
+    G = gt.Graph(csr_matrix(np.triu(distances + distances.T)), directed=False)
+    partners = gt.maximum_cardinality_matching(G).get_array()
+    return int((partners < n).sum()) // 2
+
+
 def _check_matching(pairs, distances):
     vertices = [v for p in pairs for v in p]
     assert len(vertices) == len(set(vertices)), "a vertex is matched twice"
@@ -39,6 +48,7 @@ def test_path_graph_max_cardinality():
     for a, b, d in [(0, 1, 10), (1, 2, 1), (2, 3, 10)]:
         D[a, b] = d
     pairs = _knn_matching(D)
+    assert len(pairs) == _max_cardinality(D) == 2
     assert sorted(pairs) == [(0, 1), (2, 3)]
 
 
@@ -70,6 +80,9 @@ def test_random_sparse_graphs_match_networkx(seed):
 
     pairs = _knn_matching(D)
     _check_matching(pairs, D)
+
+    # cardinality: unweighted maximum-cardinality matching (graph-tool)
+    assert len(pairs) == _max_cardinality(D)
 
     # reference: maximum-cardinality, minimum-distance matching
     sym = D + D.T
